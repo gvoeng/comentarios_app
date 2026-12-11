@@ -1,0 +1,48 @@
+---
+name: "comentarios-na-tela"
+description: "Ligar o app de comentários na tela (botão laranja, lápis, ditado) num sistema web ou num protótipo do Design, e tratar os comentários: ler, ajustar, marcar Ajustado um por um, nunca Resolvido."
+---
+
+# Comentários na tela
+
+O app é um script único, `comentarios.js` (v2), com manual no `LEIA-ME.md`. Fontes:
+- `C:\Projetos_Claude\comentarios-app\` no computador do Gustavo
+- `/mnt/project-files/comentarios-app/` no projeto locreloc_Portal
+- cópia em uso no portal: `static/js/comentarios.js` (incluído em `templates/base.html`)
+
+Leia o LEIA-ME antes de mudar o app. Mude sempre a versão única e copie para onde ela é usada (portal, páginas de revisão). Suba a versão no cabeçalho e no Histórico do LEIA-ME.
+
+## Regras que não mudam
+- Usuários só apontam. Só o gestor (Gustavo) marca Resolvido ou Reabre. A IA nunca marca Resolvido e nunca apaga.
+- A IA ajusta e marca **Ajustado: confira** com resposta curta, **um por um, à medida que resolve**, para ele acompanhar.
+- Resposta final ao Gustavo: só "#N ajustados. Ctrl+F5." (ou o link), sem explicar.
+- A página não envia nada a conversas: a conversa responsável BUSCA os comentários (rotina agendada ou quando pedido) e grava a hora da leitura.
+
+## Ligar num sistema web com servidor
+1. Backend com a API do LEIA-ME (no portal Django: `apps/revisao`).
+2. Na página base: `window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/", destino: { projeto, conversa, link } }` e `<script src=".../comentarios.js" defer>`.
+
+## Ligar num protótipo do Design (canvas)
+O canvas não grava nada de script. Cria-se uma página de revisão ao lado.
+1. `read_file` do canvas com `paths`: `project/canvas.json`, todos os `project/*.dc.html`, `project/ds/**`, e `artifact-type/dc-runtime.js` (vira `telas/support.js`). Monte `<pasta>/project/` com eles.
+2. `DESTINO_PROJETO=... DESTINO_CONVERSA=... DESTINO_LINK=https://... python3 pagina-revisao/montar.py <pasta> <saida> "<Título>" <url do canvas> <dc-runtime.js>` (o `comentarios.js` deve estar na pasta acima de `pagina-revisao/`).
+3. Copie `<saida>` para fora de /tmp e `publish_files` (title "Revisão · <Título>", icon comment). Depois `declare_capabilities` com `{db:{}, user:{}, assets:{}, dictation:{}, ui:{claims:"all"}}`.
+4. Depois de mudar o canvas: refaça 1 e 2 e republique só `telas/*.dc.html`, `revisao.json` e `comentarios.js` (mode patch). Os comentários ficam.
+5. Anote a página na memória do projeto.
+
+## Tratar comentários
+### Portal (servidor)
+- Listar e marcar: comando `manage.py comentarios` ou a API (`acao: "ajustado"`, `comentario: "<resposta>"`).
+### Página de revisão (Design)
+- Ler: `db_query` slug da página, collection `comentarios`, where `situacao` in ["pendente","em ajuste"]. Campos: `n`, `tela` (arquivo .dc.html), `seletor`, `texto_do_elemento`, `comentario`, `desenho`, `imagens`, `historico`.
+- Registrar a leitura: `db_write` merge em `config/destino` com `{lida_em: "<ISO agora>"}` (crie com projeto/conversa/link se não existir).
+- Pedidos do botão Iniciar ajustes: collection `pedidos` (`atendido:false`).
+- Ajustar no canvas, remontar e republicar a página de revisão, e para cada comentário: `db_write` update em `comentarios/<0001>` com `{situacao:"ajustado", resposta:"<curta>", historico:[...anterior, {hora:"dd/mm hh:mm", quem:"Claude", texto:"Ajustado: ..."}]}` e `ifVersion`.
+- No fim, marque o pedido `atendido:true`.
+
+## Trocar o responsável
+O gestor clica Trocar no topo do painel (Design) ou muda `destino` em `base.html` (portal). Quem assume deve passar a fazer a verificação agendada e registrar `lida_em`.
+
+## Limites conhecidos
+- Nas páginas do Claude, alert/confirm/prompt e o microfone do navegador são bloqueados: o app usa diálogos próprios e o ditado do Claude (`dictation`).
+- Um MCP de caixa de entrada única ainda não existe (futuro).

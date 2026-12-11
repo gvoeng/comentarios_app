@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão</title>
+<meta name="claude:search" content="Página de revisão de protótipos de telas: mostra as telas de um canvas de design e deixa marcar comentários numerados em cada ponto, com lápis para circular, lista com situação de cada um e histórico. Parecido com uma ferramenta de anotação ou revisão de design.">
+<style>
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#f7f7f5;color:#222}
+body{display:flex;flex-direction:column}
+.topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#2a2a2a;color:#f4f4f2;min-height:44px;box-sizing:border-box}
+.topo b{font-size:15px;white-space:nowrap}
+.topo select{font:600 14px system-ui;padding:6px 8px;border-radius:8px;border:1px solid #555;background:#3a3a3a;color:#fff;max-width:420px}
+.topo button,.topo a{font:600 13px system-ui;padding:6px 12px;border-radius:8px;border:1px solid #555;background:#3a3a3a;color:#fff;cursor:pointer;text-decoration:none}
+.topo button:hover,.topo a:hover{background:#4a4a4a}
+.topo .esp{flex:1}
+.topo .st{font-size:12px;color:#cbd5a5}
+.topo .st.erro{color:#fca5a5}
+iframe{flex:1;width:100%;border:0;background:#fff}
+</style>
+</head>
+<body>
+<div class="topo">
+  <b id="titulo">Revisão</b>
+  <button id="ant" type="button" aria-label="Tela anterior">‹</button>
+  <select id="telas" aria-label="Tela"></select>
+  <button id="prox" type="button" aria-label="Próxima tela">›</button>
+  <span class="esp"></span>
+  <span class="st" id="st">Conectando ao banco de comentários…</span>
+  <a id="canvas" href="#" target="_blank" rel="noopener">Abrir no Design</a>
+</div>
+<iframe id="tela" title="Tela do protótipo"></iframe>
+<script>
+(function () {
+  var M = null, atual = null, focoPedido = null, itens = [], gestor = true, ouvinte = null, db = null, assets = null, ditado = null, destino = null;
+  var frame = document.getElementById("tela"), sel = document.getElementById("telas"), st = document.getElementById("st");
+  function status(t, erro) { st.textContent = t; st.className = "st" + (erro ? " erro" : ""); }
+  function pad(n) { return ("0000" + n).slice(-4); }
+  function agora() { var d = new Date(); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + " " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function info(f) { return (M && M.telas.find(function (t) { return t.arquivo === f; })) || null; }
+
+  function avisar() { if (ouvinte) try { ouvinte(itens, gestor); } catch (e) { ouvinte = null; } }
+
+  window.cmrApi = {
+    telaAtual: function () { return atual; },
+    nomeTela: function (f) { var t = info(f); return t ? t.titulo : f; },
+    ordem: function (f) { var i = M ? M.telas.findIndex(function (t) { return t.arquivo === f; }) : -1; return i < 0 ? 999 : i; },
+    abrirTela: function (f, id) { focoPedido = id || null; abrir(f); },
+    focoPedido: function () { var m = focoPedido; focoPedido = null; return m; },
+    ouvir: function (cb) { ouvinte = cb; if (db) avisar(); },
+    ditado: function () { return ditado; },
+    prefixo: function () { return (M && M.prefixo) || ""; },
+    destino: function () { return destino || (M && M.destino) || null; },
+    trocarDestino: function (d) {
+      if (!db) return { erro: "O banco de comentários não está disponível." };
+      var novo = { projeto: d.projeto || "", conversa: d.conversa || "", link: d.link || "", desde: new Date().toISOString(), lida_em: null };
+      return db.doc("config/destino").set(novo).then(function () { destino = novo; avisar(); return {}; }, function (e) { return { erro: "Não foi possível trocar (" + ((e && e.code) || e) + ")." }; });
+    },
+    enviar: function (d, imagens) { return enviar(d, imagens).catch(function (e) { return { erro: "Não foi possível salvar (" + ((e && e.code) || e) + ")." }; }); }
+  };
+
+  function hist(i, quem, texto) { var h = (i.historico || []).slice(); h.push({ hora: agora(), quem: quem, texto: texto }); return h; }
+  async function subirImagens(lista) {
+    var ids = [];
+    if (!assets || !lista || !lista.length) return ids;
+    for (var k = 0; k < lista.length; k++) { var r = await assets.upload(lista[k]); ids.push(r.url || ("/_blob/" + r.id)); }
+    return ids;
+  }
+  async function enviar(d, imagens) {
+    if (!db) return { erro: "O banco de comentários não está disponível nesta visualização." };
+    var col = db.collection("comentarios");
+    if (d.acao === "novo") {
+      var n = itens.reduce(function (m, i) { return Math.max(m, i.id); }, 0) + 1;
+      var fotos = await subirImagens(imagens);
+      var doc = { n: n, tela: d.tela, titulo: d.titulo || "", seletor: d.seletor || "", texto_do_elemento: d.texto_do_elemento || "",
+        x: d.x || 0, y: d.y || 0, ox: d.ox == null ? null : d.ox, oy: d.oy == null ? null : d.oy, largura: d.largura || 0,
+        desenho: d.desenho || [], desenho_x: d.desenho_x == null ? null : d.desenho_x, desenho_y: d.desenho_y == null ? null : d.desenho_y,
+        comentario: d.comentario, situacao: "pendente", resposta: "", imagens: fotos, destino: (window.cmrApi.destino() || {}).conversa || "",
+        historico: [{ hora: agora(), quem: "Gustavo", texto: "Criou: " + d.comentario }], criado_em: new Date().toISOString(), hora: agora() };
+      await col.doc(pad(n)).set(doc); return {};
+    }
+    if (d.acao === "iniciar") {
+      var pend = itens.filter(function (i) { return i.situacao === "pendente"; });
+      for (var k = 0; k < pend.length; k++) {
+        var i0 = pend[k];
+        await col.doc(pad(i0.id)).update({ situacao: "em ajuste", historico: hist(i0, "Gustavo", "Pediu os ajustes") });
+      }
+      await db.collection("pedidos").doc(String(Date.now())).set({ em: new Date().toISOString(), numeros: pend.map(function (i) { return i.id; }), atendido: false });
+      return {};
+    }
+    var i = itens.find(function (x) { return x.id === d.id; });
+    if (!i) return { erro: "Comentário não encontrado." };
+    var ref = col.doc(pad(i.id)), up = null;
+    if (d.acao === "editar") up = { comentario: d.comentario, historico: hist(i, "Gustavo", "Editou: " + d.comentario) };
+    if (d.acao === "cancelar") up = { situacao: "cancelado", historico: hist(i, "Gustavo", "Cancelou") };
+    if (d.acao === "resolver") up = { situacao: "resolvido", historico: hist(i, "Gustavo", "Marcou resolvido") };
+    if (d.acao === "reabrir") up = { situacao: "pendente", historico: hist(i, "Gustavo", "Reabriu" + (d.comentario ? ": " + d.comentario : "")) };
+    if (d.acao === "imagens") { var novas = await subirImagens(imagens); up = { imagens: (i.imagens || []).concat(novas), historico: hist(i, "Gustavo", "Colou " + novas.length + " imagem(ns)") }; }
+    if (up) await ref.update(up);
+    return {};
+  }
+
+  function abrir(f) {
+    if (!info(f)) f = M.telas[0].arquivo;
+    sel.value = f;
+    frame.src = "telas/" + encodeURIComponent(f);
+  }
+  function ligarNaTela() {
+    var w = frame.contentWindow, doc;
+    try { doc = w.document; } catch (e) { return; }
+    var f = decodeURIComponent((w.location.pathname.split("/").pop() || ""));
+    if (!info(f)) return;
+    atual = f; sel.value = f;
+    try { history.replaceState(null, "", "#" + encodeURIComponent(f)); } catch (e) {}
+    var s = doc.createElement("script"); s.src = "../comentarios.js?v=" + (M.versao || "1"); doc.body.appendChild(s);
+  }
+  frame.addEventListener("load", ligarNaTela);
+  document.getElementById("ant").onclick = function () { var k = sel.selectedIndex; if (k > 0) abrir(sel.options[k - 1].value); };
+  document.getElementById("prox").onclick = function () { var k = sel.selectedIndex; if (k < sel.options.length - 1) abrir(sel.options[k + 1].value); };
+  sel.onchange = function () { abrir(sel.value); };
+
+  fetch("revisao.json").then(function (r) { return r.json(); }).then(function (m) {
+    M = m;
+    document.getElementById("titulo").textContent = "Revisão · " + m.titulo;
+    document.title = "Revisão · " + m.titulo;
+    var a = document.getElementById("canvas"); if (/^https:\/\//.test(m.canvas || "")) a.href = m.canvas; else a.remove();
+    var grupos = {};
+    m.telas.forEach(function (t) {
+      var g = grupos[t.grupo || ""];
+      if (!g) { g = grupos[t.grupo || ""] = document.createElement("optgroup"); g.label = t.grupo || "Telas"; sel.appendChild(g); }
+      var o = document.createElement("option"); o.value = t.arquivo; o.textContent = t.titulo; g.appendChild(o);
+    });
+    var h = decodeURIComponent(location.hash.slice(1));
+    abrir(info(h) ? h : m.telas[0].arquivo);
+  });
+
+  // Banco de comentários da página (sem servidor). Sem o banco, a ferramenta avisa e não grava.
+  var limite = setTimeout(function () { if (!db) status("O banco de comentários ainda não respondeu.", true); }, 10000);
+  (async function () {
+    var c = window.claude;
+    if (!c || !c.use) { status("Abra esta página pelo Claude para gravar comentários.", true); return; }
+    var base = await c.use("db");
+    try { assets = await c.use("assets"); } catch (e) { assets = null; }
+    try { ditado = await c.use("dictation"); } catch (e) { ditado = null; }
+    try { var u = await c.use("user"); if (u && u.isOwner) gestor = !!(await u.isOwner()); } catch (e) {}
+    if (!base) { status("Sem acesso ao banco de comentários nesta visualização.", true); return; }
+    base.doc("config/destino").onSnapshot(function (d) { if (d.exists) { destino = Object.assign({}, d.data()); avisar(); } }, function () {});
+    base.collection("comentarios").onSnapshot(function (snap) {
+      db = base;
+      itens = snap.docs.map(function (d) { var x = Object.assign({}, d.data()); x.id = x.n || +d.id; return x; });
+      if (!snap.metadata.fromCache) { clearTimeout(limite); var ab = itens.filter(function (i) { return ["pendente", "em ajuste", "ajustado"].indexOf(i.situacao) >= 0; }).length; status(itens.length ? ab + " comentário(s) em aberto" : "Sem comentários ainda"); }
+      avisar();
+    }, function (e) { clearTimeout(limite); status("O banco de comentários parou (" + e.code + "). Recarregue a página.", true); });
+  })();
+})();
+</script>
+</body>
+</html>

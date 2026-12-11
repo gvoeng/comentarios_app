@@ -1,0 +1,82 @@
+# Comentários na tela (app de comentários) — v2.1.0
+
+Ferramenta para apontar ajustes direto na tela: botão laranja **Comentar** (clique num ponto),
+**Lápis** (circular uma área), **🎤 Falar** (ditado), **Ctrl+V** (colar imagem), lista numerada com
+situação de cada comentário e histórico. Usuários só apontam; **só o gestor marca Resolvido**.
+
+Situações: Pendente → (gestor clica ▶ Iniciar ajustes) → Em ajuste → (a IA ajusta) → Ajustado: confira →
+(gestor confere) → Resolvido, ou Reabrir. Cancelar não apaga: tudo fica no histórico.
+
+## O que é cada coisa
+
+| Peça | O que é | Onde |
+|---|---|---|
+| `comentarios.js` | O app em si: um script único, sem dependências. Uma versão para todos os usos. | repositório github.com/gvoeng/comentarios_app (cópia em C:\Projetos_Claude\comentarios-app) |
+| Armazém | Onde os comentários ficam gravados. Escolhido na configuração. | dentro do `comentarios.js` |
+| `pagina-revisao/` | Página que mostra as telas de um canvas do Design com o app ligado (usada no Design). | esta pasta |
+| Skill `comentarios-na-tela` | Manual para a IA: ligar o app, ler, ajustar, marcar Ajustado. | skills do Claude |
+| MCP (futuro) | Caixa de entrada única para qualquer IA ler e responder comentários de vários sistemas. | ainda não feito |
+
+Não é plugin: plugin muda a interface do Claude, não as suas páginas.
+
+## Como incluir (uma linha)
+
+```html
+<script>window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/",
+  destino: { projeto: "locreloc_Portal", conversa: "Ajustar telas do portal com o Gustavo", link: "https://claude.ai/..." } };</script>
+<script src="/static/js/comentarios.js" defer></script>
+```
+
+Configuração (`window.COMENTARIOS`, opcional):
+- `armazem`: `"servidor"` (sistema com backend), `"pagina"` (página de revisão do Design) ou `"auto"` (padrão: `pagina` se a página de cima oferecer `cmrApi`, senão `servidor`).
+- `api`: endereço da API no modo servidor (padrão `/revisao/comentarios/`).
+- `destino`: quem é o responsável pelos ajustes (ver abaixo).
+- `prefixo`: prefixo da lista (ex.: `POR` no portal, `FIN` na revisão do Financeiro). Mesmo app, listas separadas: cada lugar tem sua numeração (POR-12, FIN-12). Na página de revisão vem de `revisao.json` (variável `PREFIXO` do montar.py).
+- `chaveEstado`: chave do localStorage para lembrar painel, filtros e lado (padrão `cmr`).
+
+## Os usos
+
+### 1. Sistema web com servidor (ex.: portal Loc Reloc)
+- Armazém `servidor`. O portal já tem o backend: `apps/revisao` (models `ComentarioTela`, `ImagemComentario`, `PedidoAjuste`; views em `/revisao/comentarios/`).
+- Contrato da API: `GET api` → `{itens:[...], gestor:bool}`; `POST api` JSON `{acao, ...}` com `acao` = `novo` | `iniciar` | `editar` | `cancelar` | `resolver` | `reabrir` | `ajustado` (este só para quem ajusta); `POST api/<id>/imagens/` FormData `imagem`. CSRF no cabeçalho `X-CSRFToken` (lido de `hx-headers` do body ou do cookie `csrftoken`).
+- Outro sistema web: copiar `apps/revisao` (Django) ou implementar a mesma API, e incluir o script.
+- Ditado: reconhecimento de voz do próprio Chrome/Edge (pt-BR).
+- Quem ajusta: comando `manage.py comentarios` (lista e marca ajustado) ou a API.
+
+### 2. Protótipo no Design (canvas do Claude)
+O canvas do Design não deixa scripts gravarem nada. Por isso cada canvas ganha uma **página de revisão**
+("Revisão · <nome>"): mostra as mesmas telas do canvas, funcionando, com o app ligado. Os comentários ficam
+no banco da própria página (capacidade `db` do artifact), sem servidor.
+- Montar: `pagina-revisao/montar.py` (passo a passo no skill). Capacidades da página: `db`, `user`, `assets`, `dictation`, `ui`.
+- Ditado: o ditado do Claude (o microfone do navegador é bloqueado nas páginas do Claude). Na primeira vez o Claude pede permissão.
+- Depois de mudar o canvas, montar e republicar a página de revisão: os comentários continuam.
+- Exemplo: Revisão · Financeiro — https://claude.ai/artifact/7iA85b2nGbdurprETJX2MF
+
+### 3. Qualquer página HTML solta (artifact do Claude)
+Igual ao uso 2, sem o canvas: a página expõe `window.cmrApi` (ver `pagina-revisao/index.html`) e inclui o script.
+
+## Para onde vão os comentários (responsável)
+
+O topo do painel mostra **Responsável pelos ajustes: <projeto> · <conversa>**, com link "abrir" e a
+**última leitura** feita por essa conversa.
+
+- A página **não envia** nada para a conversa. É a conversa responsável que **busca** os comentários:
+  por uma verificação agendada (rotina) ou quando você pede ("trate os comentários do Financeiro").
+- Ao ler, a conversa grava a hora da leitura (`lida_em`), e o painel mostra "Última leitura: há X min".
+  Se ficar muito tempo sem leitura, é sinal de que ninguém está olhando.
+- **Trocar o responsável**: o gestor clica **Trocar** no topo do painel e informa projeto, conversa e link.
+  Isso só muda quem está escrito como responsável. Depois, avise a conversa nova (ou o coordenador do projeto)
+  para assumir a verificação. Os pendentes ficam para quem for o responsável.
+- No portal, o responsável vem da configuração em `templates/base.html` (trocar ali).
+- Cada comentário guarda o responsável da hora em que foi criado (campo `destino`, só no Design).
+
+## Regras de quem ajusta (IA)
+- Ajusta e marca **Ajustado: confira** com uma resposta curta, **um por um**, à medida que resolve.
+- Nunca marca **Resolvido** (só o gestor). Nunca apaga.
+- No Design: ajusta no canvas, remonta e republica a página de revisão, depois marca.
+
+## Histórico
+- 2.1.0 (11/12/2026): prefixo por lista (POR-, FIN-).
+- 2.0.0 (11/12/2026): versão única para portal e Design; armazéns `servidor` e `pagina`; ditado do Claude no Design;
+  diálogos próprios (sem alert/confirm/prompt); faixa do responsável com última leitura e Trocar.
+- 1.x (05–10/12/2026): versão só do portal (ditado, imagens coladas).
