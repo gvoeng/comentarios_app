@@ -63,7 +63,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
   function destinoAtual() { var d = Object.assign({}, (M && M.destino) || {}, destino || {}); if (!d.gatilho && M && M.destino) d.gatilho = M.destino.gatilho || ""; return d; }
   async function chamarIA(motivo) {
     var d = destinoAtual(); if (!d.gatilho || !base0) return;
-    var marca = function (x) { return base0.doc("config/destino").set(x, { merge: true }).catch(function () {}); };
+    var marca = function (x) { var ref = base0.doc("config/destino"); return ref.update(x).catch(function () { return ref.set(Object.assign({}, d, x)).catch(function () {}); }); };
     if (!mcp) { await marca({ aviso_erro: "esta visualização não alcança o Claude Code" }); return; }
     var txt = motivo + " na página \"Revisão · " + ((M && M.titulo) || "") + "\" (" + location.href.split("#")[0].split("?")[0] + "). Trate agora os comentários em ajuste e marque cada um Ajustado.";
     try {
@@ -72,7 +72,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
     } catch (e) {
       var c = (e && e.code) || "erro";
       var msg = c === "approval_required" || c === "not_in_manifest" ? "falta permitir o Claude Code nesta página (aparece um pedido ao Iniciar ajustes)" :
-        c === "server_not_connected" || c === "needs_reauth" ? "conector Claude Code desligado" : c === "tool_error" ? "aviso automático inválido (confira o trig_)" : c;
+        c === "server_not_connected" || c === "needs_reauth" ? "conector Claude Code desligado" : c === "tool_error" ? "o Claude Code recusou o aviso: " + String((e && e.message) || "").slice(0, 160) : c + (e && e.message ? ": " + String(e.message).slice(0, 120) : "");
       await marca({ aviso_erro: msg });
     }
   }
