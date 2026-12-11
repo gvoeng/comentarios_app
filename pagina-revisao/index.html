@@ -32,7 +32,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
 <iframe id="tela" title="Tela do protótipo"></iframe>
 <script>
 (function () {
-  var M = null, atual = null, focoPedido = null, itens = [], gestor = true, ouvinte = null, db = null, assets = null, ditado = null, destino = null;
+  var M = null, atual = null, focoPedido = null, itens = [], gestor = true, ouvinte = null, db = null, assets = null, ditado = null, destino = null, mcp = null, base0 = null;
   var frame = document.getElementById("tela"), sel = document.getElementById("telas"), st = document.getElementById("st");
   function status(t, erro) { st.textContent = t; st.className = "st" + (erro ? " erro" : ""); }
   function pad(n) { return ("0000" + n).slice(-4); }
@@ -53,12 +53,29 @@ iframe{flex:1;width:100%;border:0;background:#fff}
     destino: function () { return destino || (M && M.destino) || null; },
     trocarDestino: function (d) {
       if (!db) return { erro: "O banco de comentários não está disponível." };
-      var novo = { projeto: d.projeto || "", conversa: d.conversa || "", link: d.link || "", desde: new Date().toISOString(), lida_em: null };
+      var novo = { projeto: d.projeto || "", conversa: d.conversa || "", link: d.link || "", gatilho: d.gatilho || "", desde: new Date().toISOString(), lida_em: null };
       return db.doc("config/destino").set(novo).then(function () { destino = novo; avisar(); return {}; }, function (e) { return { erro: "Não foi possível trocar (" + ((e && e.code) || e) + ")." }; });
     },
     enviar: function (d, imagens) { return enviar(d, imagens).catch(function (e) { return { erro: "Não foi possível salvar (" + ((e && e.code) || e) + ")." }; }); }
   };
 
+  // Aviso à IA: dispara a tarefa agendada da conversa responsável (Claude Code Remote · fire_trigger).
+  function destinoAtual() { var d = Object.assign({}, (M && M.destino) || {}, destino || {}); if (!d.gatilho && M && M.destino) d.gatilho = M.destino.gatilho || ""; return d; }
+  async function chamarIA(motivo) {
+    var d = destinoAtual(); if (!d.gatilho || !base0) return;
+    var marca = function (x) { return base0.doc("config/destino").set(x, { merge: true }).catch(function () {}); };
+    if (!mcp) { await marca({ aviso_erro: "esta visualização não alcança o Claude Code" }); return; }
+    var txt = motivo + " na página \"Revisão · " + ((M && M.titulo) || "") + "\" (" + location.href.split("#")[0].split("?")[0] + "). Trate agora os comentários em ajuste e marque cada um Ajustado.";
+    try {
+      await mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: d.gatilho, text: txt }, { cache: false });
+      await marca({ avisada_em: new Date().toISOString(), aviso_erro: "" });
+    } catch (e) {
+      var c = (e && e.code) || "erro";
+      var msg = c === "approval_required" || c === "not_in_manifest" ? "falta permitir o Claude Code nesta página (aparece um pedido ao Iniciar ajustes)" :
+        c === "server_not_connected" || c === "needs_reauth" ? "conector Claude Code desligado" : c === "tool_error" ? "aviso automático inválido (confira o trig_)" : c;
+      await marca({ aviso_erro: msg });
+    }
+  }
   function hist(i, quem, texto) { var h = (i.historico || []).slice(); h.push({ hora: agora(), quem: quem, texto: texto }); return h; }
   async function subirImagens(lista) {
     var ids = [];
@@ -86,6 +103,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
         await col.doc(pad(i0.id)).update({ situacao: "em ajuste", historico: hist(i0, "Gustavo", "Pediu os ajustes") });
       }
       await db.collection("pedidos").doc(String(Date.now())).set({ em: new Date().toISOString(), numeros: pend.map(function (i) { return i.id; }), atendido: false });
+      chamarIA("Pedido de ajustes (" + pend.length + " comentário(s))");
       return {};
     }
     var i = itens.find(function (x) { return x.id === d.id; });
@@ -142,6 +160,8 @@ iframe{flex:1;width:100%;border:0;background:#fff}
     var base = await c.use("db");
     try { assets = await c.use("assets"); } catch (e) { assets = null; }
     try { ditado = await c.use("dictation"); } catch (e) { ditado = null; }
+    try { mcp = await c.use("mcp"); } catch (e) { mcp = null; }
+    base0 = base;
     try { var u = await c.use("user"); if (u && u.isOwner) gestor = !!(await u.isOwner()); } catch (e) {}
     if (!base) { status("Sem acesso ao banco de comentários nesta visualização.", true); return; }
     base.doc("config/destino").onSnapshot(function (d) { if (d.exists) { destino = Object.assign({}, d.data()); avisar(); } }, function () {});

@@ -1,4 +1,4 @@
-# Comentários na tela (app de comentários) — v2.1.0
+# Comentários na tela (app de comentários) — v2.2.0
 
 Ferramenta para apontar ajustes direto na tela: botão laranja **Comentar** (clique num ponto),
 **Lápis** (circular uma área), **🎤 Falar** (ditado), **Ctrl+V** (colar imagem), lista numerada com
@@ -60,11 +60,15 @@ Igual ao uso 2, sem o canvas: a página expõe `window.cmrApi` (ver `pagina-revi
 O topo do painel mostra **Responsável pelos ajustes: <projeto> · <conversa>**, com link "abrir" e a
 **última leitura** feita por essa conversa.
 
-- A página **não envia** nada para a conversa. É a conversa responsável que **busca** os comentários:
-  por uma verificação agendada (rotina) ou quando você pede ("trate os comentários do Financeiro").
+- **Iniciar ajustes chama a IA na hora** (Design): o botão dispara a tarefa agendada da conversa responsável
+  (aviso automático, `gatilho: "trig_…"` em `destino`), pelo conector Claude Code Remote (`fire_trigger`).
+  A conversa acorda, ajusta os "em ajuste" e marca cada um. O painel mostra "IA avisada há X min" ou o motivo da falha.
+  Na 1ª vez o Claude pede para permitir o Claude Code nesta página: permita.
+- Sem aviso automático (ou no portal, que roda local), a conversa responsável **busca** os comentários
+  pela verificação agendada ou quando você pede ("trate os comentários do Financeiro").
 - Ao ler, a conversa grava a hora da leitura (`lida_em`), e o painel mostra "Última leitura: há X min".
   Se ficar muito tempo sem leitura, é sinal de que ninguém está olhando.
-- **Trocar o responsável**: o gestor clica **Trocar** no topo do painel e informa projeto, conversa e link.
+- **Trocar o responsável**: o gestor clica **Trocar** no topo do painel e informa projeto, conversa, link e o aviso automático (id `trig_…` da tarefa agendada da conversa nova).
   Isso só muda quem está escrito como responsável. Depois, avise a conversa nova (ou o coordenador do projeto)
   para assumir a verificação. Os pendentes ficam para quem for o responsável.
 - No portal, o responsável vem da configuração em `templates/base.html` (trocar ali).
@@ -76,6 +80,7 @@ O topo do painel mostra **Responsável pelos ajustes: <projeto> · <conversa>**,
 - No Design: ajusta no canvas, remonta e republica a página de revisão, depois marca.
 
 ## Histórico
+- 2.2.0 (11/12/2026): Iniciar ajustes avisa a IA na hora (fire_trigger); painel mostra "IA avisada".
 - 2.1.0 (11/12/2026): prefixo por lista (POR-, FIN-).
 - 2.0.0 (11/12/2026): versão única para portal e Design; armazéns `servidor` e `pagina`; ditado do Claude no Design;
   diálogos próprios (sem alert/confirm/prompt); faixa do responsável com última leitura e Trocar.

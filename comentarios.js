@@ -5,7 +5,7 @@
    Manual: LEIA-ME.md, na pasta do app. */
 (function () {
   if (window.__comentarios) return; window.__comentarios = 1;
-  var VERSAO = "2.1.0";
+  var VERSAO = "2.2.0";
   // Configuração (opcional), antes de incluir o script:
   //   window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/" }   (sistema com servidor, ex.: portal)
   //   prefixo: "POR" numera a lista como POR-1, POR-2… (cada lugar tem a sua lista)
@@ -249,7 +249,10 @@
     var lida = "";
     if (d && d.lida_em) { var min = Math.round((Date.now() - new Date(d.lida_em).getTime()) / 60000); lida = isNaN(min) ? "" : "<br>Última leitura: " + (min < 1 ? "agora" : min < 60 ? "há " + min + " min" : min < 1440 ? "há " + Math.round(min / 60) + " h" : "há " + Math.round(min / 1440) + " dia(s)"); }
     else if (d && (d.projeto || d.conversa)) lida = "<br>Ainda não leu estes comentários.";
-    return "<div class=cmr-destino title='A conversa de IA responsável busca estes comentários (verificação agendada ou quando pedida) e marca cada um como Ajustado'>Responsável pelos ajustes: " + txt + link + lida +
+    if (d && d.aviso_erro) lida += "<br><span style='color:#b42318'>Aviso à IA falhou: " + esc(d.aviso_erro) + "</span>";
+    else if (d && d.avisada_em) { var ma = Math.round((Date.now() - new Date(d.avisada_em).getTime()) / 60000); if (!isNaN(ma)) lida += "<br>IA avisada " + (ma < 1 ? "agora" : ma < 60 ? "há " + ma + " min" : "há " + Math.round(ma / 60) + " h"); }
+    else if (d && !d.gatilho && API.trocarDestino) lida += "<br>Sem aviso automático: a IA só vê na próxima verificação.";
+    return "<div class=cmr-destino title='Ao apertar Iniciar ajustes a página avisa a conversa de IA responsável (aviso automático), que ajusta e marca cada um como Ajustado. Sem aviso automático, ela busca na verificação agendada.'>Responsável pelos ajustes: " + txt + link + lida +
       (gestor && API.trocarDestino ? " <button data-a=destino>Trocar</button>" : "") + "</div>";
   }
   function trocarDestino() {
@@ -257,17 +260,19 @@
     var fundo = document.createElement("div"); fundo.className = "cmr-ampla cmr-dlg"; fundo.style.cursor = "default";
     var cx = document.createElement("div"); cx.className = "cmr-caixa"; cx.style.position = "static";
     cx.innerHTML = "<div style='font:700 13px system-ui;margin-bottom:6px;color:" + LARANJA + "'>Responsável pelos ajustes</div>" +
-      "<div class=cmr-colar style='margin:0 0 8px'>Projeto e conversa de IA responsáveis: são eles que buscam estes comentários e ajustam. A página não envia nada; avise a conversa nova para verificar.</div>" +
+      "<div class=cmr-colar style='margin:0 0 8px'>Projeto e conversa de IA responsáveis: são eles que buscam estes comentários e ajustam. Com o aviso automático (id da tarefa agendada da conversa, trig_…), o botão Iniciar ajustes acorda a conversa na hora.</div>" +
       "<label class=cmr-rot>Projeto<input data-c=projeto></label><label class=cmr-rot>Conversa<input data-c=conversa></label>" +
       "<label class=cmr-rot>Link da conversa (https://…)<input data-c=link></label>" +
+      "<label class=cmr-rot>Aviso automático (trig_…)<input data-c=gatilho></label>" +
       "<button class=s>Salvar destino</button><button class=c>Voltar</button>";
     fundo.appendChild(cx); document.body.appendChild(fundo);
-    ["projeto", "conversa", "link"].forEach(function (k) { cx.querySelector("[data-c=" + k + "]").value = d[k] || ""; });
+    ["projeto", "conversa", "link", "gatilho"].forEach(function (k) { cx.querySelector("[data-c=" + k + "]").value = d[k] || ""; });
     function fim() { fundo.remove(); }
     cx.querySelector(".c").onclick = fim;
     fundo.onclick = function (e) { if (e.target === fundo) fim(); };
     cx.querySelector(".s").onclick = function () {
-      var n = {}; ["projeto", "conversa", "link"].forEach(function (k) { n[k] = cx.querySelector("[data-c=" + k + "]").value.trim(); });
+      var n = {}; ["projeto", "conversa", "link", "gatilho"].forEach(function (k) { n[k] = cx.querySelector("[data-c=" + k + "]").value.trim(); });
+      if (n.gatilho && !/^trig_[A-Za-z0-9]+$/.test(n.gatilho)) { cx.querySelector("[data-c=gatilho]").focus(); return; }
       if (n.link && !/^https:\/\//.test(n.link)) { cx.querySelector("[data-c=link]").focus(); return; }
       fim(); Promise.resolve(API.trocarDestino(n)).then(function (r) { if (r && r.erro) aviso(r.erro); else { mensagem = "Destino trocado."; desenhar(); } });
     };
