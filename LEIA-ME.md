@@ -89,6 +89,8 @@ O topo do painel mostra **Responsável pelos ajustes: <projeto> · <conversa>**,
 
 ## Retorno ao ponto em páginas dinâmicas · 2.3.0
 
+Para verificar a compatibilidade localmente, use Node.js com `playwright-core` disponível e defina a variável `CHROME` com o caminho do executável do Chrome ou Chromium. Rode `node testes/navegacao.cjs` na raiz. O teste usa dados fictícios e intercepta a rede. Ele cobre a navegação antiga por tela, o retorno com rota, erro, cancelamento e a URL do modo servidor.
+
 O modo página aceita três funções opcionais em `cmrApi`. As integrações que usam `abrirTela(tela, id)` continuam com o comportamento anterior. O modo servidor mantém a navegação por URL.
 
 - `rotaAtual()` devolve dados serializáveis para localizar a vista, elemento e painel. Guarde o campo `rota` com o item no armazenamento da página. Evite incluir tokens e outros dados privados.
