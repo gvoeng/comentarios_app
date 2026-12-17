@@ -5,7 +5,7 @@
    Manual: LEIA-ME.md, na pasta do app. */
 (function () {
   if (window.__comentarios) return; window.__comentarios = 1;
-  var VERSAO = "2.2.0";
+  var VERSAO = "2.3.0";
   // Configuração (opcional), antes de incluir o script:
   //   window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/" }   (sistema com servidor, ex.: portal)
   //   prefixo: "POR" numera a lista como POR-1, POR-2… (cada lugar tem a sua lista)
@@ -73,10 +73,13 @@
     if (!h) return null;
     return {
       aqui: h.telaAtual(),
+      abrirComentario: typeof h.abrirComentario === "function" ? function (i) { return h.abrirComentario(i); } : null,
+      telaAtual: function () { return h.telaAtual(); },
+      mesmaRota: function (i) { return !i.rota || typeof h.mesmaRota !== "function" || h.mesmaRota(i.rota); },
       grupo: function (i) { return i.tela; },
       nomeGrupo: function (i) { return h.nomeTela(i.tela); },
       ordem: function (i) { return h.ordem(i.tela); },
-      completar: function (d) { d.tela = h.telaAtual(); d.titulo = h.nomeTela(d.tela); },
+      completar: function (d) { d.tela = h.telaAtual(); d.titulo = h.nomeTela(d.tela); if (typeof h.rotaAtual === 'function') d.rota = h.rotaAtual(); },
       ir: function (i) { h.abrirTela(i.tela, i.id); },
       focoPedido: function () { return h.focoPedido(); },
       ouvir: function (cb) { h.ouvir(cb); },
@@ -193,7 +196,7 @@
     var a = document.createElement("div"); a.className = "cmr-ampla"; a.innerHTML = "<img alt=''>"; a.firstChild.src = src;
     a.onclick = function () { a.remove(); }; document.body.appendChild(a);
   }
-  function daTela(i) { return API.grupo(i) === AQUI; }
+  function daTela(i) { return API.grupo(i) === AQUI && (!API.mesmaRota || API.mesmaRota(i)); }
   function passa(i) {
     var f = est.filtro;
     if (f === "abertos") return ABERTOS.indexOf(i.situacao) >= 0;
@@ -235,7 +238,20 @@
     if (it) { it.scrollIntoView({ block: "center", behavior: "smooth" }); piscar(it); }
   }
   function irAoPonto(i) {
+    if (API.abrirComentario) {
+      Promise.resolve().then(function () { return API.abrirComentario(i); }).then(function (abriu) {
+        if (abriu === false) return;
+        AQUI = API.telaAtual();
+        est.painel = false; est.min = false; est.pinos = true; salvarEst();
+        focoId = i.id; desenhar();
+        requestAnimationFrame(function () { destacarPonto(i); });
+      }).catch(function (erro) { aviso(erro && erro.message || "Não foi possível abrir o comentário."); });
+      return;
+    }
     if (!daTela(i)) { API.ir(i); return; }
+    destacarPonto(i);
+  }
+  function destacarPonto(i) {
     focoId = i.id; desenharPinos();
     var pin = document.querySelector('[data-pin="' + i.id + '"]');
     if (pin) { pin.scrollIntoView({ block: "center", behavior: "smooth" }); piscar(pin); }
@@ -343,7 +359,7 @@
     raiz.querySelectorAll("[data-it]").forEach(function (d) {
       d.onclick = function (ev) { if (ev.target.closest("button,a,img,.cmr-colar")) return; irAoPonto(porId(d.dataset.it)); };
     });
-    raiz.querySelectorAll("[data-ir]").forEach(function (b) { b.onclick = function () { API.ir(porId(b.dataset.ir)); }; });
+    raiz.querySelectorAll("[data-ir]").forEach(function (b) { b.onclick = function () { if (API.abrirComentario) irAoPonto(porId(b.dataset.ir)); else API.ir(porId(b.dataset.ir)); }; });
     raiz.querySelectorAll("[data-resolver]").forEach(function (b) { b.onclick = function () { enviar({ acao: "resolver", id: +b.dataset.resolver }); }; });
     raiz.querySelectorAll("[data-cancelar]").forEach(function (b) { b.onclick = function () { dialogo("Cancelar o comentário " + rot(b.dataset.cancelar) + "? Ele continua no histórico.", "", false, "Cancelar o comentário").then(function (v) { if (v) enviar({ acao: "cancelar", id: +b.dataset.cancelar }); }); }; });
     raiz.querySelectorAll("[data-reabrir]").forEach(function (b) { b.onclick = function () { dialogo("Reabrir o " + rot(b.dataset.reabrir) + ". O que ainda falta? (opcional)", "", true, "Reabrir").then(function (t) { if (t === null) return; enviar({ acao: "reabrir", id: +b.dataset.reabrir, comentario: t.trim() }); }); }; });

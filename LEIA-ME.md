@@ -86,3 +86,11 @@ O topo do painel mostra **Responsável pelos ajustes: <projeto> · <conversa>**,
 - 2.0.0 (11/12/2026): versão única para portal e Design; armazéns `servidor` e `pagina`; ditado do Claude no Design;
   diálogos próprios (sem alert/confirm/prompt); faixa do responsável com última leitura e Trocar.
 - 1.x (05–10/12/2026): versão só do portal (ditado, imagens coladas).
+
+## Retorno ao ponto em páginas dinâmicas · 2.3.0
+
+O modo página aceita três funções opcionais em `cmrApi`. As integrações que usam `abrirTela(tela, id)` continuam com o comportamento anterior. O modo servidor mantém a navegação por URL.
+
+- `rotaAtual()` devolve dados serializáveis para localizar a vista, elemento e painel. Guarde o campo `rota` com o item no armazenamento da página. Evite incluir tokens e outros dados privados.
+- `mesmaRota(rota)` indica se a tela atual corresponde à rota do ponto quando várias vistas usam o mesmo título.
+- `abrirComentario(item)` recebe o comentário completo ao clicar no cartão ou em **Ir para a tela**. Valide os identificadores no aplicativo e preserve edições em curso. Para dados antigos use o campo `tela` quando a rota faltar. A função pode devolver uma Promise. Ao terminar a abertura, a lista se recolhe e o ponto recebe destaque. Devolva `false` para cancelar ou lance um erro com orientação para manter a lista aberta. Uma página com esse recurso também recebe os cliques na própria tela.
