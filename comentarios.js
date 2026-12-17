@@ -5,7 +5,7 @@
    Manual: LEIA-ME.md, na pasta do app. */
 (function () {
   if (window.__comentarios) return; window.__comentarios = 1;
-  var VERSAO = "2.3.0";
+  var VERSAO = "2.3.1";
   // Configuração (opcional), antes de incluir o script:
   //   window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/" }   (sistema com servidor, ex.: portal)
   //   prefixo: "POR" numera a lista como POR-1, POR-2… (cada lugar tem a sua lista)
@@ -238,12 +238,16 @@
     if (it) { it.scrollIntoView({ block: "center", behavior: "smooth" }); piscar(it); }
   }
   function irAoPonto(i) {
+    var card = raiz.querySelector('[data-it="' + i.id + '"]');
+    var yAnterior = card && card.getBoundingClientRect().top;
     if (API.abrirComentario) {
       Promise.resolve().then(function () { return API.abrirComentario(i); }).then(function (abriu) {
         if (abriu === false) return;
         AQUI = API.telaAtual();
-        est.painel = false; est.min = false; est.pinos = true; salvarEst();
+        est.pinos = true; salvarEst();
         focoId = i.id; desenhar();
+        var novo = raiz.querySelector('[data-it="' + i.id + '"]');
+        if (novo && card) novo.closest(".cmr-lista").scrollTop += novo.getBoundingClientRect().top - yAnterior;
         requestAnimationFrame(function () { destacarPonto(i); });
       }).catch(function (erro) { aviso(erro && erro.message || "Não foi possível abrir o comentário."); });
       return;
@@ -295,6 +299,8 @@
     cx.querySelector("[data-c=projeto]").focus();
   }
   function desenhar() {
+    var anterior = raiz.querySelector(".cmr-lista");
+    var rolagem = anterior ? anterior.scrollTop : 0;
     desenharPinos();
     var abertosAqui = itens.filter(function (i) { return daTela(i) && ABERTOS.indexOf(i.situacao) >= 0; }).length;
     var abertosTodos = itens.filter(function (i) { return ABERTOS.indexOf(i.situacao) >= 0; }).length;
@@ -351,6 +357,8 @@
       });
       h += "</div><div style='padding:8px 14px;border-top:1px solid #eee;color:#777;font-size:11px'>Alt+C recolhe · Alt+N comentar · Alt+D lápis · Alt+L lista · Esc fecha. Nada é apagado: cancelados ficam no histórico.</div></div>";
       raiz.innerHTML = h;
+      var atual = raiz.querySelector(".cmr-lista");
+      if (atual && rolagem) atual.scrollTop = rolagem;
     }
     function porId(v) { return itens.find(function (x) { return x.id === +v; }); }
     raiz.querySelectorAll("[data-a]").forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); acao(b.dataset.a); }; });
