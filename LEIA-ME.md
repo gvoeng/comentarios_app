@@ -1,4 +1,4 @@
-# Comentários na tela — manual técnico (v2.3.1)
+# Comentários na tela — manual técnico (v2.4.0)
 
 Ferramenta para apontar ajustes direto na tela: botão laranja **Comentar** (clique num ponto),
 **Lápis** (circular uma área), **🎤 Falar** (ditado), **Ctrl+V** (colar imagem), lista numerada com
@@ -79,7 +79,19 @@ O topo do painel mostra **Responsável pelos ajustes: <projeto> · <conversa>**,
 - Nunca marca **Resolvido** (só o gestor). Nunca apaga.
 - No Design: ajusta no canvas, remonta e republica a página de revisão, depois marca.
 
+## Captura automática do lápis
+
+Ao soltar o lápis, confira a miniatura da página com o traçado. Clique para ampliar ou use **×** para retirar. **Salvar** envia o comentário e os anexos pelo mesmo caminho das imagens coladas. **Cancelar** descarta a captura. O comentário por clique continua sem captura automática.
+
+A imagem inclui o conteúdo visível da página, que pode conter dados pessoais. Revise antes de salvar. Outras abas, a área de trabalho e o painel de comentários ficam fora da foto. A captura é uma reprodução local em PNG de até 1920 × 1440. Os campos de senha e o conteúdo de iframes ficam cobertos. Imagens externas, fontes, animações e certos conteúdos gráficos podem aparecer diferentes. Se a captura falhar, mantenha o desenho e cole um print com **Ctrl+V** se quiser.
+
+- Para desativar, defina `capturaLapis: false` em `window.COMENTARIOS`. Prefira desativar em páginas com informações sensíveis.
+- Use `data-cmr-privado` para cobrir uma região da imagem ou `data-cmr-ignorar` para omiti-la do layout capturado. Esses controles se aplicam à imagem. Confira separadamente os campos de texto do comentário.
+- Se a página usa WebGL, forneça `antesDaCaptura()` para redesenhar o quadro de forma síncrona antes da leitura dos canvas.
+- Com a variável `CHROME` e playwright-core instalados, execute `node testes/captura.cjs` e `node testes/navegacao.cjs`.
+
 ## Histórico
+- 2.4.0 — Captura automática do lápis, com prévia removível e aviso em caso de falha. Mantém o desenho e o contrato de anexos existente.
 - 2.2.0 (11/12/2026): Iniciar ajustes avisa a IA na hora (comentário enviado ao Claude; reserva fire_trigger); painel mostra "IA avisada".
 - 2.1.0 (11/12/2026): prefixo por lista (POR-, FIN-).
 - 2.0.0 (11/12/2026): versão única para sistemas com servidor e Design; armazéns `servidor` e `pagina`; ditado do Claude no Design;
