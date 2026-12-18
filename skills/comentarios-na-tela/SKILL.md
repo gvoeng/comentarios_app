@@ -1,6 +1,6 @@
 ---
 name: "comentarios-na-tela"
-description: "Ligar o app de comentários na tela (botão laranja, lápis, ditado) num sistema web ou num protótipo do Design, e tratar os comentários: ler, ajustar, marcar Ajustado um por um, nunca Resolvido."
+description: "Liga o app de comentários na tela (clique, lápis, voz, imagens coladas) num sistema web, SPA ou protótipo do Claude Design e trata a lista de ajustes: ler cada comentário, ajustar a tela, marcar Ajustado um por um, nunca Resolvido. Use para revisão de telas, feedback visual de UI, anotações em página, QA de interface, ajustes pedidos pelo cliente. EN: on-screen visual feedback / UI review comments / page annotation widget that an AI agent reads and fixes."
 ---
 
 # Comentários na tela

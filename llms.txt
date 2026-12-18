@@ -1,0 +1,9 @@
+# Comentários na tela
+
+> Dependency-free JavaScript widget for on-screen visual feedback on web apps and Claude Design prototypes: click or draw on the page, dictate, paste images; every comment becomes a numbered task an AI agent fixes and marks "Ajustado: confira"; only the human manager marks it resolved. MIT license. Docs in Portuguese.
+
+- [README](README.md): what it is, why it is faster, quick start
+- [AGENTS.md](AGENTS.md): how an AI agent installs it and processes comments
+- [LEIA-ME.md](LEIA-ME.md): technical manual (config, HTTP API, modes)
+- [Skill](skills/comentarios-na-tela/SKILL.md): agent skill (install: npx skills add gvoeng/comentarios_app)
+- [comentarios.js](comentarios.js): the widget
