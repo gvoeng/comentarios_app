@@ -1,13 +1,14 @@
-/* Comentários na tela — app de comentários da Loc Reloc (versão única).
+/* Comentários na tela — app de comentários (versão única).
    Clique num ponto ou circule com o lápis, fale ou digite, cole imagens; lista numerada com situações
    (Pendente, Em ajuste, Ajustado: confira, Resolvido, Cancelado). Usuários só apontam; só o gestor resolve.
-   O mesmo arquivo serve o portal (grava no servidor) e as páginas de revisão do Design (grava no banco da página).
+   O mesmo arquivo serve sistemas web com servidor (grava no servidor) e as páginas de revisão do Design (grava no banco da página).
    Manual: LEIA-ME.md, na pasta do app. */
 (function () {
   if (window.__comentarios) return; window.__comentarios = 1;
   var VERSAO = "2.3.1";
   // Configuração (opcional), antes de incluir o script:
-  //   window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/" }   (sistema com servidor, ex.: portal)
+  //   window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/" }   (sistema com servidor)
+  //   sufixoTitulo: " · Meu Sistema" tira esse final do título da aba ao agrupar a lista
   //   prefixo: "POR" numera a lista como POR-1, POR-2… (cada lugar tem a sua lista)
   //   window.COMENTARIOS = { armazem: "pagina" }   (página de revisão do Design: grava no banco da própria página)
   // Sem configuração: "pagina" se a página de cima oferecer cmrApi, senão "servidor" em /revisao/comentarios/.
@@ -25,12 +26,12 @@
   var COR = { "pendente": LARANJA, "em ajuste": "#1d4ed8", "ajustado": "#7c3aed", "resolvido": "#15803d", "cancelado": "#6b7280" };
   var ABERTOS = ["pendente", "em ajuste", "ajustado"];
   var AQUI = API.aqui;
-  // Prefixo da lista (ex.: POR no portal, FIN na revisão do Financeiro): cada lugar tem sua lista e numeração.
+  // Prefixo da lista (ex.: POR num sistema, FIN numa revisão): cada lugar tem sua lista e numeração.
   var PREFIXO = String(CFG.prefixo || (API.prefixo && API.prefixo()) || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
   function rot(n) { return PREFIXO ? PREFIXO + "-" + n : "#" + n; }
 
   // ---------- Armazéns: onde os comentários ficam gravados ----------
-  // Servidor HTTP (portal Django: apps/revisao). GET lista {itens, gestor}; POST {acao, ...}; POST <id>/imagens/ (FormData "imagem").
+  // Servidor HTTP (ex.: um app Django). GET lista {itens, gestor}; POST {acao, ...}; POST <id>/imagens/ (FormData "imagem").
   function armazemServidor(url) {
     function chave(u) { var a = new URL(u, location.origin), aba = a.searchParams.get("aba"); return a.pathname + (aba ? "?aba=" + aba : ""); }
     function csrf() {
@@ -47,7 +48,7 @@
     return {
       aqui: chave(location.href),
       grupo: function (i) { return chave(i.url || "/"); },
-      nomeGrupo: function (i) { return (i.titulo || chave(i.url || "/")).replace(/ · Loc Reloc$/, ""); },
+      nomeGrupo: function (i) { return (i.titulo || chave(i.url || "/")).replace(CFG.sufixoTitulo || /$^/, "").trim(); },
       ordem: function () { return 0; },
       completar: function (d) { d.url = location.pathname + location.search; d.caminho = chave(location.href); d.titulo = document.title; },
       ir: function (i) { location.href = i.url + "#cmr-" + i.id; },
