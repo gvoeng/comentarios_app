@@ -89,6 +89,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
     }
     await marca({ aviso_erro: erro1 || "sem caminho para avisar a IA nesta visualização" });
   }
+  function gestorNome() { return (M && M.gestor) || "Gestor"; }
   function hist(i, quem, texto) { var h = (i.historico || []).slice(); h.push({ hora: agora(), quem: quem, texto: texto }); return h; }
   async function subirImagens(lista) {
     var ids = [];
@@ -106,7 +107,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
         x: d.x || 0, y: d.y || 0, ox: d.ox == null ? null : d.ox, oy: d.oy == null ? null : d.oy, largura: d.largura || 0,
         desenho: d.desenho || [], desenho_x: d.desenho_x == null ? null : d.desenho_x, desenho_y: d.desenho_y == null ? null : d.desenho_y,
         comentario: d.comentario, situacao: "pendente", resposta: "", imagens: fotos, destino: (window.cmrApi.destino() || {}).conversa || "",
-        historico: [{ hora: agora(), quem: "Gustavo", texto: "Criou: " + d.comentario }], criado_em: new Date().toISOString(), hora: agora() };
+        historico: [{ hora: agora(), quem: gestorNome(), texto: "Criou: " + d.comentario }], criado_em: new Date().toISOString(), hora: agora() };
       await col.doc(pad(n)).set(doc); return {};
     }
     if (d.acao === "iniciar") {
@@ -114,7 +115,7 @@ iframe{flex:1;width:100%;border:0;background:#fff}
       var aviso = chamarIA("Pedido de ajustes (" + pend.length + " comentário(s))");
       for (var k = 0; k < pend.length; k++) {
         var i0 = pend[k];
-        await col.doc(pad(i0.id)).update({ situacao: "em ajuste", historico: hist(i0, "Gustavo", "Pediu os ajustes") });
+        await col.doc(pad(i0.id)).update({ situacao: "em ajuste", historico: hist(i0, gestorNome(), "Pediu os ajustes") });
       }
       await db.collection("pedidos").doc(String(Date.now())).set({ em: new Date().toISOString(), numeros: pend.map(function (i) { return i.id; }), atendido: false });
       return {};
@@ -122,11 +123,11 @@ iframe{flex:1;width:100%;border:0;background:#fff}
     var i = itens.find(function (x) { return x.id === d.id; });
     if (!i) return { erro: "Comentário não encontrado." };
     var ref = col.doc(pad(i.id)), up = null;
-    if (d.acao === "editar") up = { comentario: d.comentario, historico: hist(i, "Gustavo", "Editou: " + d.comentario) };
-    if (d.acao === "cancelar") up = { situacao: "cancelado", historico: hist(i, "Gustavo", "Cancelou") };
-    if (d.acao === "resolver") up = { situacao: "resolvido", historico: hist(i, "Gustavo", "Marcou resolvido") };
-    if (d.acao === "reabrir") up = { situacao: "pendente", historico: hist(i, "Gustavo", "Reabriu" + (d.comentario ? ": " + d.comentario : "")) };
-    if (d.acao === "imagens") { var novas = await subirImagens(imagens); up = { imagens: (i.imagens || []).concat(novas), historico: hist(i, "Gustavo", "Colou " + novas.length + " imagem(ns)") }; }
+    if (d.acao === "editar") up = { comentario: d.comentario, historico: hist(i, gestorNome(), "Editou: " + d.comentario) };
+    if (d.acao === "cancelar") up = { situacao: "cancelado", historico: hist(i, gestorNome(), "Cancelou") };
+    if (d.acao === "resolver") up = { situacao: "resolvido", historico: hist(i, gestorNome(), "Marcou resolvido") };
+    if (d.acao === "reabrir") up = { situacao: "pendente", historico: hist(i, gestorNome(), "Reabriu" + (d.comentario ? ": " + d.comentario : "")) };
+    if (d.acao === "imagens") { var novas = await subirImagens(imagens); up = { imagens: (i.imagens || []).concat(novas), historico: hist(i, gestorNome(), "Colou " + novas.length + " imagem(ns)") }; }
     if (up) await ref.update(up);
     return {};
   }
