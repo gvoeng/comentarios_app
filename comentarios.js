@@ -1,11 +1,11 @@
-/* Comentários na tela — app de comentários (versão única).
+/* Comentários na tela — app de comentários (versão única 2.4.0).
    Clique num ponto ou circule com o lápis, fale ou digite, cole imagens; lista numerada com situações
    (Pendente, Em ajuste, Ajustado: confira, Resolvido, Cancelado). Usuários só apontam; só o gestor resolve.
    O mesmo arquivo serve sistemas web com servidor (grava no servidor) e as páginas de revisão do Design (grava no banco da página).
    Manual: LEIA-ME.md, na pasta do app. */
 (function () {
   if (window.__comentarios) return; window.__comentarios = 1;
-  var VERSAO = "2.3.1";
+  var VERSAO = "2.4.0";
   // Configuração (opcional), antes de incluir o script:
   //   window.COMENTARIOS = { armazem: "servidor", api: "/revisao/comentarios/" }   (sistema com servidor)
   //   sufixoTitulo: " · Meu Sistema" tira esse final do título da aba ao agrupar a lista
@@ -427,9 +427,101 @@
     caixa(e.pageX, e.pageY, { seletor: seletor(el), texto_do_elemento: (el.innerText || el.value || "").trim().slice(0, 160), x: e.pageX, y: e.pageY, ox: Math.round(e.pageX - (r.left + scrollX)), oy: Math.round(e.pageY - (r.top + scrollY)) });
   }, true);
 
+  // Captura local do conteúdo visível antes de abrir o editor, sem pedir acesso ao monitor.
+  function fotoLapis(pontos) {
+    var w = innerWidth, h = innerHeight, escala = Math.min(1, 1920 / w, 1440 / h);
+    var copia = document.implementation.createHTMLDocument("");
+    var props = ("display visibility opacity position top right bottom left z-index box-sizing width height min-width min-height max-width max-height " +
+      "margin padding border border-top border-bottom border-left border-right border-radius outline box-shadow background-color background-image background-size background-position background-repeat " +
+      "overflow-x overflow-y overflow-wrap white-space text-overflow text-align text-indent text-decoration text-transform direction vertical-align color font-family font-weight font-size font-style line-height letter-spacing word-spacing " +
+      "flex-flow flex align-items align-self align-content justify-content justify-self justify-items gap order grid-template-rows grid-template-columns grid-column grid-row grid-auto-flow " +
+      "transform transform-origin translate rotate scale object-fit object-position aspect-ratio clip-path border-collapse border-spacing table-layout list-style-type float clear " +
+      "fill fill-opacity stroke stroke-width stroke-dasharray stroke-opacity stroke-linecap stroke-linejoin paint-order vector-effect text-anchor").split(" ");
+    var doc = document.documentElement, sx = scrollX, sy = scrollY;
+    function copiar(el) {
+      var tag = el.localName;
+      if (/^(script|style|link|meta|template|noscript|source|head)$/.test(tag) || el.matches('[class^="cmr-"],.cmr,[data-cmr-ignorar]')) return;
+      var css = getComputedStyle(el);
+      if (css.display === "none" || css.contentVisibility === "hidden" || el.matches('input[type=hidden]')) return;
+      var rect = el.getBoundingClientRect();
+      var visivel = rect.width && rect.height && rect.right > 0 && rect.bottom > 0 && rect.left < w && rect.top < h;
+      var privado = el.matches('input[type=password],input[type=file],[data-cmr-privado],iframe,object,embed,video,audio') || css.webkitTextSecurity === "disc";
+      var figura = tag === "canvas" || tag === "img";
+      var svg = el.namespaceURI === "http://www.w3.org/2000/svg";
+      var node = copia.createElementNS(el.namespaceURI, privado ? "div" : figura ? "img" : tag === "body" || tag === "dialog" ? "div" : tag);
+      if (svg) Array.from(el.attributes).forEach(function (a) {
+        if (!/^(on|style|href|xlink:href)/i.test(a.name)) node.setAttribute(a.name, a.value);
+      });
+      props.forEach(function (key) {
+        var value = css.getPropertyValue(key);
+        if (value && !/url\((?!["']?(?:data:image|#))/i.test(value)) node.style.setProperty(key, value);
+      });
+      if (css.position === "fixed" || el.matches("dialog[open]")) {
+        Object.assign(node.style, {position:"fixed", left:rect.left+"px", top:rect.top+"px", margin:"0", transform:"none", translate:"none", right:"auto", bottom:"auto"});
+        if (tag === "dialog") node.style.zIndex = "2147483647";
+      } else if (el.parentElement && el.parentElement !== doc && (el.parentElement.scrollLeft || el.parentElement.scrollTop)) {
+        node.style.translate = -el.parentElement.scrollLeft+"px "+(-el.parentElement.scrollTop)+"px";
+      }
+      if (privado) { node.style.background = "#cbd5e1"; return node; }
+      if (figura) {
+        if (visivel && css.visibility === "visible" && css.opacity !== "0") {
+          try {
+            if (tag === "canvas") node.src = el.toDataURL("image/png");
+            else if (el.complete && el.naturalWidth) {
+              var buf = document.createElement("canvas");
+              buf.width = Math.min(el.naturalWidth, 2048); buf.height = Math.round(buf.width * el.naturalHeight / el.naturalWidth);
+              buf.getContext("2d").drawImage(el, 0, 0, buf.width, buf.height);
+              node.src = buf.toDataURL();
+            }
+          } catch (e) { if (tag === "canvas") throw e; }
+        }
+        return node;
+      }
+      if (tag === "input") {
+        node.type = el.type; node.setAttribute("value", el.value);
+        if (el.checked) node.setAttribute("checked", "");
+      }
+      if (tag === "textarea") { node.textContent = el.value; return node; }
+      if (tag === "option" && el.selected) node.setAttribute("selected", "");
+      if (tag === "details" && el.open) node.setAttribute("open", "");
+      if (el.placeholder) node.setAttribute("placeholder", el.placeholder);
+      if (el.colSpan > 1) node.colSpan = el.colSpan;
+      if (el.rowSpan > 1) node.rowSpan = el.rowSpan;
+      Array.from(el.childNodes).forEach(function (child) {
+        var next = child.nodeType === 3 ? copia.createTextNode(child.nodeValue) : child.nodeType === 1 && copiar(child);
+        if (next) node.appendChild(next);
+      });
+      return node;
+    }
+    return new Promise(function (resolve, reject) {
+      if (typeof CFG.antesDaCaptura === "function") CFG.antesDaCaptura();
+      var raiz = copia.createElement("div");
+      raiz.style.cssText = "position:relative;left:"+(-sx)+"px;top:"+(-sy)+"px;width:"+doc.clientWidth+"px;height:"+doc.clientHeight+"px;background-color:"+getComputedStyle(doc).backgroundColor;
+      raiz.appendChild(copiar(document.body));
+      var xml = new XMLSerializer().serializeToString(raiz);
+      var fonte = '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
+      var img = new Image();
+      var timer = setTimeout(function () { img.onload = img.onerror = null; reject(new Error("Tempo de captura excedido")); }, 6000);
+      img.onerror = function () { clearTimeout(timer); reject(new Error("Não foi possível ler a página")); };
+      img.onload = function () {
+        try {
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.round(w * escala); canvas.height = Math.round(h * escala);
+          var g = canvas.getContext("2d");
+          g.scale(escala, escala); g.fillStyle = "white"; g.fillRect(0, 0, w, h);
+          g.drawImage(img, 0, 0);
+          g.lineJoin = g.lineCap = "round"; g.strokeStyle = LARANJA; g.lineWidth = 3;
+          g.beginPath(); pontos.forEach(function (p) { g.lineTo(p[0], p[1]); }); g.stroke();
+          canvas.toBlob(function (file) { clearTimeout(timer); if (file) resolve(file); else reject(new Error("Imagem vazia")); }, "image/png");
+        } catch (e) { clearTimeout(timer); reject(e); }
+      };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(fonte);
+    });
+  }
+
   // --- Lápis ---
   function iniciarLapis() {
-    mostrarDica("Circule com o mouse o que quer comentar · Esc cancela");
+    mostrarDica(CFG.capturaLapis === false ? "Circule com o mouse o que quer comentar · Esc cancela" : "Circule para anexar uma captura da página · Esc cancela");
     var tela = document.createElement("div"); tela.className = "cmr-tela"; document.body.appendChild(tela);
     var linha = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     linha.setAttribute("style", "position:fixed;inset:0;width:100%;height:100%;pointer-events:none");
@@ -456,8 +548,9 @@
       var desenho = pts.filter(function (p, k) { return k % 2 === 0 || k === pts.length - 1; }).map(function (p) { return [Math.round(p[0] - r.left), Math.round(p[1] - r.top)]; });
       var px = maxx + scrollX, py = miny + scrollY;
       parar();
+      var foto = CFG.capturaLapis === false ? null : fotoLapis(pts);
       svgTemp(desenho, r.left + scrollX, r.top + scrollY);
-      caixa(px, py, { seletor: el === document.body ? "" : seletor(el), texto_do_elemento: (el.innerText || "").trim().slice(0, 160), x: px, y: py, ox: Math.round(maxx - r.left), oy: Math.round(miny - r.top), desenho: desenho, desenho_x: Math.round(r.left + scrollX), desenho_y: Math.round(r.top + scrollY) });
+      caixa(px, py, { seletor: el === document.body ? "" : seletor(el), texto_do_elemento: (el.innerText || "").trim().slice(0, 160), x: px, y: py, ox: Math.round(maxx - r.left), oy: Math.round(miny - r.top), desenho: desenho, desenho_x: Math.round(r.left + scrollX), desenho_y: Math.round(r.top + scrollY) }, foto);
     });
   }
   var temp = null;
@@ -554,25 +647,49 @@
     return { parar: function () { parar(); solta.forEach(function (f) { try { f(); } catch (e) {} }); } };
   }
 
-  function caixa(x, y, dados) {
+  function caixa(x, y, dados, foto) {
     var cx = document.createElement("div"); cx.className = "cmr-caixa";
     cx.style.left = Math.max(8, Math.min(x, document.documentElement.scrollWidth - 360)) + "px"; cx.style.top = (y + 14) + "px";
     cx.innerHTML = "<div style='font:700 13px system-ui;margin-bottom:6px;color:" + LARANJA + "'>Novo comentário</div><textarea placeholder='O que mudar aqui? (Ctrl+V cola uma imagem)'></textarea><div class=cmr-fotos></div><button class=s>Salvar (Ctrl+Enter)</button><button class=c>Cancelar</button>";
     document.body.appendChild(cx);
     var ta = cx.querySelector("textarea"); ta.focus();
     var voz = ditado(cx, ta), coladas = [], fotos = cx.querySelector(".cmr-fotos");
+    var urls = [], captura, gravar = cx.querySelector(".s");
+    function liberar() { urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = []; }
+    if (foto) {
+      var avisoFoto = document.createElement("div");
+      avisoFoto.setAttribute("role", "status");
+      avisoFoto.style.cssText = "font-size:12px;line-height:1.3;margin-top:6px";
+      fotos.before(avisoFoto);
+      avisoFoto.textContent = "Capturando a página…";
+      gravar.disabled = true;
+      foto.then(function (blob) {
+        if (!cx.isConnected) return;
+        captura = blob; coladas.unshift(blob);
+        avisoFoto.textContent = "Captura do lápis · clique para ampliar ou × para retirar";
+        mostrarColadas();
+      }, function () {
+        avisoFoto.textContent = "Captura indisponível. O traçado foi mantido. Cole um print com Ctrl+V se precisar.";
+      }).finally(function () { gravar.disabled = false; });
+    }
     function mostrarColadas() {
+      liberar();
+      if (captura && !coladas.includes(captura)) avisoFoto.remove();
       fotos.innerHTML = "";
       coladas.forEach(function (im, k) {
         var sp = document.createElement("span"), img = document.createElement("img"), xb = document.createElement("button");
-        img.src = URL.createObjectURL(im); img.alt = "Imagem colada"; img.onclick = function () { ampliar(img.src); };
+        img.src = URL.createObjectURL(im); urls.push(img.src);
+        img.alt = im === captura ? "Captura da página com o traçado" : "Imagem colada";
+        if (im === captura) img.style.objectFit = "contain";
+        img.onclick = function () { ampliar(img.src); };
         xb.type = "button"; xb.textContent = "×"; xb.title = "Tirar a imagem"; xb.onclick = function () { coladas.splice(k, 1); mostrarColadas(); ta.focus(); };
         sp.appendChild(img); sp.appendChild(xb); fotos.appendChild(sp);
       });
     }
-    cx.addEventListener("paste", function (ev) { var ims = imagensDoColar(ev); if (!ims.length) return; ev.preventDefault(); coladas = coladas.concat(ims).slice(0, 6); mostrarColadas(); });
-    function fechar() { voz.parar(); cx.remove(); if (temp) { temp.remove(); temp = null; } }
+    cx.addEventListener("paste", function (ev) { var ims = imagensDoColar(ev); if (!ims.length) return; ev.preventDefault(); coladas = coladas.concat(ims).slice(0, gravar.disabled ? 5 : 6); mostrarColadas(); });
+    function fechar() { liberar(); voz.parar(); cx.remove(); if (temp) { temp.remove(); temp = null; } }
     function salvar() {
+      if (gravar.disabled) return;
       if (!ta.value.trim()) { ta.focus(); return; }
       dados.acao = "novo"; API.completar(dados);
       dados.largura = innerWidth; dados.comentario = ta.value.trim();
